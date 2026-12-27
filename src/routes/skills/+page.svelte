@@ -1,13 +1,17 @@
 <script lang="ts">
-import SEO from '$lib/components/SEO.svelte';
-import BreadcrumbSchema from '$lib/components/BreadcrumbSchema.svelte';
-import PageHeading from '$lib/components/PageHeading.svelte';
-
-import { categories, skills } from '$lib/content/skills';
-let selectedCategory = $state('All');
-let filtered = $derived(selectedCategory === 'All' ? skills : skills.filter(skill => skill.category === selectedCategory));
-
+    import SEO from '$lib/components/SEO.svelte';
+    import BreadcrumbSchema from '$lib/components/BreadcrumbSchema.svelte';
+    import { categories, skills } from '$lib/content/skills';
+    import { board } from '$lib/world/state.svelte';
+    let shown = $derived(categories.slice(1).filter((c) => board.skillGroup === 'All' || c.name === board.skillGroup));
+    let picked = $derived(skills[board.skill]);
+    function filter(name: string) {
+        board.skillGroup = name;
+        if (name !== 'All') board.skill = skills.findIndex((s) => s.category === name);
+    }
+    $effect(() => () => { board.skillGroup = 'All'; board.skill = 0; });
 </script>
+
 <SEO
     title="Technical Skills Matrix - Jerome Andrew K"
     description="Comprehensive technical skills of Jerome Andrew K including offensive security, web development, AI/ML, and cloud infrastructure."
@@ -19,8 +23,23 @@ let filtered = $derived(selectedCategory === 'All' ? skills : skills.filter(skil
 />
 <BreadcrumbSchema pageName="Skills" pageUrl="/skills" />
 
-<PageHeading index="05" title="Skills Matrix" description="Comprehensive Technical Arsenal" />
-<div class="stats-bar" data-reveal><div><strong>{skills.length}</strong><span>Total Skills</span></div><div><strong>{categories.length - 1}</strong><span>Categories</span></div><div><strong>{Math.round(skills.reduce((total, skill) => total + skill.level, 0) / skills.length)}%</strong><span>Avg Proficiency</span></div></div>
-<div class="filter-bar" aria-label="Skill categories">{#each categories as category}<button class:active={selectedCategory === category.name} aria-pressed={selectedCategory === category.name} onclick={() => selectedCategory = category.name}>{category.name}</button>{/each}</div>
-<p class="results-count" aria-live="polite">{filtered.length} skills / {selectedCategory}</p>
-<div class="skills-grid">{#each filtered as skill (skill.name)}<article class="skill-card"><div class="eyebrow">{skill.category}</div><h2>{skill.name}</h2><p>{skill.description}</p><div class="skill-meter" role="meter" aria-label={`${skill.name} proficiency`} aria-valuenow={skill.level} aria-valuemin="0" aria-valuemax="100"><span style:width={`${skill.level}%`}></span></div><span class="skill-percentage">{skill.level}%</span></article>{/each}</div>
+<section class="keys" data-shot="keyboard">
+    <div class="keys-top">
+        <h1>Skills</h1>
+        <div class="filters" role="group" aria-label="Skill categories">{#each categories as c}<button aria-pressed={board.skillGroup === c.name} onclick={() => filter(c.name)}>{c.name}</button>{/each}</div>
+    </div>
+    <div class="readout" aria-live="polite">
+        <h2>{picked.name}</h2>
+        <p>{picked.description}<small>{picked.category}. Press any key to change skill.</small></p>
+        <b>{picked.level}%</b>
+    </div>
+</section>
+
+<section class="desk" data-shot="desk" data-side="right">
+    <div class="solid">
+        {#each shown as group (group.name)}
+            <h2>{group.name}</h2>
+            <ul>{#each skills.filter((s) => s.category === group.name) as skill}<li style:--v={skill.level / 100}><b>{skill.name}</b><em>{skill.level}%</em><span>{skill.description}</span></li>{/each}</ul>
+        {/each}
+    </div>
+</section>

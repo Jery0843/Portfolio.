@@ -1,3 +1,4 @@
+import { BlockList, isIP } from 'node:net';
 import { error } from '@sveltejs/kit';
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -7,10 +8,41 @@ const MAX_CLIENTS = 10_000;
 const clients = new Map();
 let nextCleanup = 0;
 
+// Cloudflare's published addresses (cloudflare.com/ips). The site sits behind it, so the host sees these, not the visitor.
+const cloudflare = new BlockList();
+for (const range of ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22', '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32']) {
+    const [net, bits] = range.split('/');
+    cloudflare.addSubnet(net, Number(bits), net.includes(':') ? 'ipv6' : 'ipv4');
+}
+
+/** The visitor's address. The header is believed only when Cloudflare really made the connection,
+ * because anyone who reaches the host directly could write whatever they like in it.
+ * @param {string} connection
+ * @param {Headers} headers
+ */
+export function visitorAddress(connection, headers) {
+    const version = isIP(connection);
+    if (!version || !cloudflare.check(connection, version === 6 ? 'ipv6' : 'ipv4')) return connection;
+    const claimed = headers.get('cf-connecting-ip')?.trim() ?? '';
+    return isIP(claimed) ? claimed : connection;
+}
+
+/** One IPv6 customer owns a whole /64, so count that block as one client.
+ * @param {string} ip
+ */
+function clientKey(ip) {
+    if (isIP(ip) !== 6) return ip;
+    const [head, tail] = ip.toLowerCase().split('%')[0].split('::');
+    const left = head ? head.split(':') : [], right = tail ? tail.split(':') : [];
+    const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+    return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':');
+}
+
 /** Per-instance protection; distributed limits belong at the hosting edge.
  * @param {string} clientIP
  */
 export function checkRateLimit(clientIP) {
+    clientIP = clientKey(clientIP);
     const now = Date.now();
     if (now >= nextCleanup) {
         for (const [ip, entry] of clients) {

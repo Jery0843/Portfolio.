@@ -1,8 +1,8 @@
 import { env } from '$env/dynamic/private';
 import { isHttpError, json } from '@sveltejs/kit';
 import crypto from 'crypto';
-import { sanitizeInput, validateEmail, isSuspicious } from '$lib/validation';
-import { checkRateLimit, readContactRequest } from '$lib/server/contact-security.js';
+import { escapeHtml, validateEmail, isSuspicious } from '$lib/validation';
+import { checkRateLimit, readContactRequest, visitorAddress } from '$lib/server/contact-security.js';
 
 export async function POST({ request, getClientAddress }) {
     try {
@@ -13,31 +13,24 @@ export async function POST({ request, getClientAddress }) {
         }
 
         // Rate limiting
-        const clientIP = getClientAddress();
+        const clientIP = visitorAddress(getClientAddress(), request.headers);
         if (!checkRateLimit(clientIP)) {
             return json({ error: 'Too many requests. Please try again later.' }, { status: 429 });
         }
         
-        const { name, email, subject, message } = await readContactRequest(request);
+        const fields = await readContactRequest(request);
         
-        // Sanitize all inputs
-        const sanitizedName = sanitizeInput(name);
-        const sanitizedEmail = sanitizeInput(email);
-        const sanitizedSubject = sanitizeInput(subject);
-        const sanitizedMessage = sanitizeInput(message);
-        
-        // Validate sanitized input
-        if (!sanitizedName || !sanitizedEmail || !sanitizedSubject || !sanitizedMessage) {
-            return json({ error: 'Missing required fields' }, { status: 400 });
-        }
+        // Plain text keeps exactly what was written; the HTML version gets an escaped copy.
+        const name = fields.name.trim(), email = fields.email.trim(), subject = fields.subject.trim(), message = fields.message.trim();
+        const safe = { name: escapeHtml(name), email: escapeHtml(email), subject: escapeHtml(subject), message: escapeHtml(message) };
         
         // Enhanced email validation
-        if (!validateEmail(sanitizedEmail)) {
+        if (!validateEmail(email)) {
             return json({ error: 'Invalid email format' }, { status: 400 });
         }
         
         // Check for suspicious content (basic spam detection)
-        if (isSuspicious([sanitizedName, sanitizedSubject, sanitizedMessage])) {
+        if (isSuspicious([name, subject, message])) {
             return json({ error: 'Message contains suspicious content' }, { status: 400 });
         }
         
@@ -45,11 +38,10 @@ export async function POST({ request, getClientAddress }) {
         const messageId = crypto.randomUUID();
         const timestamp = new Date().toISOString();
         
-        // Prepare email data with sanitized inputs
         const emailData = new FormData();
         emailData.append('from', `Secure Contact <noreply@${MAILGUN_DOMAIN}>`);
         emailData.append('to', RECIPIENT_EMAIL);
-        emailData.append('subject', `[SECURE] Portfolio Contact: ${sanitizedSubject}`);
+        emailData.append('subject', `[SECURE] Portfolio Contact: ${subject}`);
         emailData.append('o:tag', 'portfolio-contact');
         emailData.append('o:tracking', 'yes');
         emailData.append('text', `
@@ -61,12 +53,12 @@ Timestamp: ${timestamp}
 Client IP: ${clientIP}
 
 Contact Details:
-├─ Name: ${sanitizedName}
-├─ Email: ${sanitizedEmail}
-└─ Subject: ${sanitizedSubject}
+├─ Name: ${name}
+├─ Email: ${email}
+└─ Subject: ${subject}
 
 Message Content:
-${sanitizedMessage}
+${message}
 
 ═══════════════════════════════
 Secure transmission completed via encrypted channel
@@ -86,14 +78,14 @@ Secure transmission completed via encrypted channel
         </div>
         
         <div style="margin: 15px 0;">
-            <p style="margin: 8px 0;"><strong>Name:</strong> <span style="color: #00aa00;">${sanitizedName}</span></p>
-            <p style="margin: 8px 0;"><strong>Email:</strong> <a href="mailto:${sanitizedEmail}" style="color: #00aa00; text-decoration: none;">${sanitizedEmail}</a></p>
-            <p style="margin: 8px 0;"><strong>Subject:</strong> <span style="color: #00aa00;">${sanitizedSubject}</span></p>
+            <p style="margin: 8px 0;"><strong>Name:</strong> <span style="color: #00aa00;">${safe.name}</span></p>
+            <p style="margin: 8px 0;"><strong>Email:</strong> <a href="mailto:${encodeURIComponent(email)}" style="color: #00aa00; text-decoration: none;">${safe.email}</a></p>
+            <p style="margin: 8px 0;"><strong>Subject:</strong> <span style="color: #00aa00;">${safe.subject}</span></p>
         </div>
         
         <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid rgba(0, 255, 0, 0.3);">
             <p style="margin-bottom: 10px;"><strong>Encrypted Message:</strong></p>
-            <div style="background: rgba(0, 0, 0, 0.7); border: 1px solid rgba(0, 255, 0, 0.2); padding: 15px; border-radius: 4px; white-space: pre-wrap; line-height: 1.6; font-family: 'Source Code Pro', monospace;">${sanitizedMessage}</div>
+            <div style="background: rgba(0, 0, 0, 0.7); border: 1px solid rgba(0, 255, 0, 0.2); padding: 15px; border-radius: 4px; white-space: pre-wrap; line-height: 1.6; font-family: 'Source Code Pro', monospace;">${safe.message}</div>
         </div>
     </div>
     
@@ -129,16 +121,7 @@ Secure transmission completed via encrypted channel
         console.log(`Secure message transmitted successfully - ID: ${messageId}`);
         
         return json(
-            { success: true, message: 'Secure transmission completed successfully!', messageId },
-            { 
-                status: 200,
-                headers: {
-                    'X-Content-Type-Options': 'nosniff',
-                    'X-Frame-Options': 'DENY',
-                    'X-XSS-Protection': '1; mode=block',
-                    'Referrer-Policy': 'strict-origin-when-cross-origin'
-                }
-            }
+            { success: true, message: 'Secure transmission completed successfully!', messageId }
         );
         
     } catch (error) {

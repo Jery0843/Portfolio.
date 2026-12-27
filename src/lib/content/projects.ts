@@ -1,6 +1,31 @@
 // Original portfolio content. Presentation lives in the route components.
 
 export const projects = [
+    {
+        id: 15,
+        title: "JTorrent",
+        category: "Cloud Web App",
+        url: "https://jtorrent.in/",
+        duration: "Sep 2026 - Ongoing",
+        affiliation: "Personal Project",
+        color: "#b6ff57",
+        icon: "\u{1F9F2}",
+        difficulty: "Advanced",
+        status: "Early Beta",
+        overview: "Browser-based torrent downloader with nothing to install. Paste a magnet link or upload a .torrent file, and JTorrent fetches and verifies the files in the cloud, then delivers them to your browser or terminal. Peers in the swarm see the service's VPN address, never yours.",
+        technologies: ["React", "BitTorrent", "Cloudflare CDN", "VPN", "SHA-256", "PowerShell", "Homebrew"],
+        achievements: [
+            "Runs every job in its own isolated workspace and removes it when the job is done",
+            "Checks every piece against its hash, then discards and re-fetches corrupt data",
+            "Keeps the user's device out of the peer swarm by connecting through a privacy-focused VPN",
+            "Screens jobs with automated abuse and legal-compliance checks before delivery",
+            "Stores cached library files encrypted",
+            "Streams video and audio in the browser, with AI subtitles in 20 languages",
+            "Ships a command-line client for Windows, macOS and Linux with checksum-verified updates"
+        ],
+        skills: ["Cloud Infrastructure", "Peer-to-Peer Networking", "Privacy Engineering", "Full-Stack Development", "CLI Development", "Abuse Prevention"],
+        impact: "Lets anyone download torrents from a phone, tablet or computer without a torrent client and without exposing their IP address to the swarm, starting on a free plan."
+    },
        {
   "id": 14,
   "title": "OffSec CTF – Echo Response (2025)",
