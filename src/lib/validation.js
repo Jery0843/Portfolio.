@@ -12,6 +12,15 @@ export function sanitizeInput(input) {
 }
 
 /**
+ * Make text safe to place inside HTML without losing any of it
+ * @param {string} text
+ * @returns {string}
+ */
+export function escapeHtml(text) {
+    return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/**
  * Enhanced email validation
  * @param {string} email
  * @returns {boolean}

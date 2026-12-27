@@ -1,8 +1,7 @@
-# 0xJerry — Cinematic portfolio
+# 0xJerry
 
-Jerome Andrew K's portfolio, rebuilt around eight original cinematic scenes,
-living fog and light, pointer-driven depth, and animated scroll chapters.
-All original portfolio records are preserved in `src/lib/content/`.
+Jerome Andrew K's portfolio. Every page is its own real-time 3D scene, with its own
+light, colour and layout. All original portfolio records are kept in `src/lib/content/`.
 
 ## Run locally
 
@@ -26,17 +25,24 @@ The existing input-validation tests remain in place.
 
 ## Design and architecture
 
-- Svelte 5, SvelteKit 2, TypeScript, Vite.
-- CSS for first-paint text entrances; GSAP/ScrollTrigger and Lenis for reveal and scroll motion.
-- One lazily loaded Three.js shader renders the current page's artwork with
-  mist, subtle water/cloth movement, reflected light, and pointer depth.
-- Every page has a different scene. Project previews also use different images.
-- Original desktop/mobile WebP artwork lives in `static/world/`; generation
-  prompts and provenance are recorded in `static/world/ARTWORK.md`.
-- Self-hosted Cormorant Garamond, Space Grotesk, and IBM Plex Mono fonts.
-- Native dialogs handle keyboard focus and Escape; native details handle timelines.
-- Reduced-motion preferences, a persistent-in-session pause control, static-art
-  fallback, and cleanup of GPU resources and animation listeners are supported.
+- Svelte 5, SvelteKit 2, TypeScript, Vite, Three.js. Lenis smooths scrolling.
+- `src/lib/world/world.js` keeps one renderer alive and swaps the set when the route changes.
+  Each file in `src/lib/world/sets/` is one page's scene:
+  - `home`: a gold processor under a hexagonal shield
+  - `about`: a pin wall that presses out a scanned portrait, a padlock and skill levels
+  - `projects`: a server aisle with one screen per project, then 4,267 CTF pins
+  - `experience`: a fibre tunnel carrying normal and hostile traffic, with one copper gate per job
+  - `education`: a night climb up a contour-lined mountain, one beacon per stage
+  - `skills`: a keyboard with one key per skill
+  - `certificates`: a drum of engraved cards that follows the search and filter
+  - `contact`: a cipher cylinder whose rings spell what the visitor types
+- `data-shot` on a section names the camera position the scene moves to while it scrolls in.
+  `data-side` says which side the text is on. Names are not shared between pages.
+- Page colours are the `:root:has([data-page=...])` blocks at the top of `src/app.css`.
+- Fonts are self-hosted: Michroma and Manrope.
+- Reduced motion shows still scenes. Without WebGL, `static/stills/` is shown instead.
+  Motion can be paused, and resolution drops by itself on slower machines.
+- The previous design is in `archive/cinematic-redesign/`. Its artwork is still in `static/world/` but unused.
 
 ## Contact and deployment
 

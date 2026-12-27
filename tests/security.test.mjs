@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { checkRateLimit, readContactRequest } from '../src/lib/server/contact-security.js';
+import { readFile } from 'node:fs/promises';
+import { checkRateLimit, readContactRequest, visitorAddress } from '../src/lib/server/contact-security.js';
+import { securityHeaders } from '../src/lib/server/security-headers.js';
+import { escapeHtml } from '../src/lib/validation.js';
 
 const valid = { name: 'Visitor', email: 'visitor@example.com', subject: 'Hello', message: 'Let us collaborate.\nThank you.' };
 function request(body = JSON.stringify(valid), headers = {}) {
@@ -69,4 +72,28 @@ test('SvelteKit resolves a cookie serializer that rejects delimiter injection', 
     assert.throws(() => serialize('session; injected', 'value'), TypeError);
     assert.throws(() => serialize('session', 'value', { path: '/; injected' }), TypeError);
     assert.throws(() => serialize('session', 'value', { domain: 'example.com; injected' }), TypeError);
+});
+
+test('the visitor address header is believed only when Cloudflare made the connection', () => {
+    const headers = new Headers({ 'cf-connecting-ip': '203.0.113.9' });
+    assert.equal(visitorAddress('162.158.10.1', headers), '203.0.113.9');
+    assert.equal(visitorAddress('2606:4700::1', headers), '203.0.113.9');
+    assert.equal(visitorAddress('198.51.100.7', headers), '198.51.100.7', 'a direct caller cannot choose an address');
+    assert.equal(visitorAddress('162.158.10.1', new Headers({ 'cf-connecting-ip': 'nonsense' })), '162.158.10.1');
+    assert.equal(visitorAddress('162.158.10.1', new Headers()), '162.158.10.1');
+});
+
+test('changing address inside one IPv6 block does not reset the rate limit', () => {
+    for (const ip of ['2001:db8:1:2::1', '2001:0db8:0001:0002::2', '2001:db8:1:2:aaaa:bbbb:cccc:3']) assert.equal(checkRateLimit(ip), true);
+    assert.equal(checkRateLimit('2001:db8:1:2::4'), false);
+    assert.equal(checkRateLimit('2001:db8:1:3::1'), true, 'a neighbour is a different client');
+});
+
+test('text placed in the HTML email is escaped, not deleted', () => {
+    assert.equal(escapeHtml(`<img src=x onerror="a('b')"> & co`), '&#60;img src=x onerror=&#34;a(&#39;b&#39;)&#34;&#62; &#38; co');
+});
+
+test('pages and server responses send the same security headers', async () => {
+    const lines = (await readFile(new URL('../_headers', import.meta.url), 'utf8')).split(/\r?\n/).filter((l) => /^\s+\S/.test(l));
+    assert.deepEqual(Object.fromEntries(lines.map((l) => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; })), securityHeaders);
 });
