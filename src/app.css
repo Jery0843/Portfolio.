@@ -325,3 +325,88 @@ details[open] summary i::after { transform: none; }
     .ledger li { grid-template-columns: 150px 1fr; }
     .btn { min-height: 58px; padding-inline: 30px; }
 }
+
+/* Page transitions (components/Transition.svelte). Each set has its own pieces:
+   .ready is open, .shut covers the screen, .out leaves. Only transform and opacity animate. */
+.cover { position: fixed; inset: 0; height: 100lvh; z-index: 8; overflow: hidden; perspective: 1400px; }
+.cover .pieces { position: absolute; inset: 0; display: grid; grid-template: repeat(var(--rows), 1fr) / repeat(var(--cols), 1fr); }
+.cover i { min-width: 0; min-height: 0; transition: transform .32s cubic-bezier(.7, 0, .2, 1), opacity .24s; }
+.cover .peek, .cover b { position: absolute; transition: opacity .2s, transform .4s cubic-bezier(.16, 1, .3, 1); opacity: 0; pointer-events: none; }
+.cover .peek { inset: 0; background: center / cover; }
+.cover.shut .peek { opacity: .4; transition-delay: .24s; }
+.cover b { left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px; transform: scale(.4) rotate(-60deg); }
+.cover.shut b { opacity: 1; transform: none; transition-delay: .2s; animation: cover-wait 1.4s .6s ease-in-out infinite; }
+.cover.out b { opacity: 0; transform: scale(1.6) rotate(60deg); }
+@keyframes cover-wait { 50% { transform: scale(1.12) rotate(30deg); } }
+
+/* Home: the hexagonal shield closes, then splits. */
+[data-to='home'] i { position: relative; width: 114%; background: #d9ae55; clip-path: polygon(0 0, 100% 0, 88% 25%, 100% 50%, 88% 75%, 100% 100%, 0 100%); }
+[data-to='home'] i::after { content: ''; position: absolute; inset: 0; background: #07080c; clip-path: inherit; transform: translateX(-9px); }
+[data-to='home'] i:nth-child(2) { margin-left: -14%; clip-path: polygon(12% 0, 100% 0, 100% 100%, 12% 100%, 0 75%, 12% 50%, 0 25%); }
+[data-to='home'] i:nth-child(2)::after { transform: translateX(9px); }
+[data-to='home'] i:nth-child(1) { transform: translateX(-102%); }
+[data-to='home'] i:nth-child(2) { transform: translateX(102%); }
+.cover[data-to='home'].shut i { transform: none; }
+.cover[data-to='home'].out i:nth-child(1) { transform: translateX(-102%); }
+.cover[data-to='home'].out i:nth-child(2) { transform: translateX(102%); }
+[data-to='home'] b { background: #d9ae55; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%, 50% 0, 50% 14%, 19% 32%, 19% 68%, 50% 86%, 81% 68%, 81% 32%, 50% 14%); }
+
+/* About: steel pins rise in a ripple. */
+[data-to='about'] i { background: radial-gradient(circle at 38% 34%, #f3dcb8, #6e6255 24%, #14100d 62%, #0a0807); transform: scale(0); opacity: 0; transition-delay: calc(var(--far) * 14ms); }
+[data-to='about'].shut i { transform: scale(1.04); opacity: 1; }
+[data-to='about'].out i { transform: scale(0); opacity: 0; }
+
+/* Projects: server rack doors slide shut. */
+[data-to='projects'] i { background: repeating-linear-gradient(#0a1420 0 30px, #2a4158 30px 32px, #050b14 32px 46px); border-right: 3px solid #8fd3ff; transform: translateX(-102%); }
+[data-to='projects'] i:nth-child(2) { border-right: 0; border-left: 3px solid #8fd3ff; transform: translateX(102%); }
+[data-to='projects'].shut i { transform: none; }
+[data-to='projects'].out i:nth-child(1) { transform: translateX(-102%); }
+[data-to='projects'].out i:nth-child(2) { transform: translateX(102%); }
+[data-to='projects'] b { height: 8px; margin-top: -4px; border-radius: 4px; background: #8fd3ff; box-shadow: 0 0 24px #8fd3ff; }
+
+/* Experience: rings of the fibre tunnel close in, then rush past. */
+[data-to='experience'] .pieces { display: block; }
+[data-to='experience'] i { position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax; border-radius: 50%; background: #0f0502; box-shadow: inset 0 0 0 5px #ff9f5c, inset 0 0 60px #5b2e18; transform: scale(2); opacity: 0; transition-delay: calc(var(--y) * 25ms); }
+[data-to='experience'] i:not(:first-child) { background: none; }
+[data-to='experience'].shut i { transform: scale(calc(1 - var(--y) * .17)); opacity: 1; }
+[data-to='experience'].out i { transform: scale(3.4); opacity: 0; }
+[data-to='experience'] b { border-radius: 50%; background: radial-gradient(#fff0e4, #ff9f5c 30%, transparent 70%); }
+
+/* Education: contour ridges climb the screen. */
+[data-to='education'] .pieces { display: block; }
+[data-to='education'] i { position: absolute; inset: 0; height: 130%; top: calc(var(--y) * 8% - 12%); background: #020d12; clip-path: polygon(0 9%, 12% 6%, 27% 8%, 45% 1%, 58% 5%, 74% 3%, 88% 8%, 100% 5%, 100% 100%, 0 100%); transform: translateY(115%); transition-delay: calc(var(--y) * 30ms); }
+[data-to='education'] i:nth-child(even) { background: #0d3a40; }
+[data-to='education'] i:first-child { top: -12%; }
+[data-to='education'] i:last-child { background: #06181e; }
+[data-to='education'].shut i { transform: none; }
+[data-to='education'].out i { transform: translateY(-135%); }
+[data-to='education'] b { border-radius: 50%; background: #7df3e6; width: 22px; height: 22px; margin: -11px; box-shadow: 0 0 40px 10px #7df3e6; }
+
+/* Skills: keycaps press down in a diagonal wave. */
+[data-to='skills'] i { background: #1c2122; border: 2px solid #15191a; border-radius: 9px; box-shadow: inset 0 -9px 0 #0d1011, inset 0 2px 0 #3e4746, 0 0 0 4px #15191a; transform: translateY(-40px) scale(.2); opacity: 0; transition-delay: calc((var(--x) + var(--y)) * 14ms); }
+[data-to='skills'].shut i { transform: none; opacity: 1; }
+[data-to='skills'].out i { transform: translateY(40px) scale(.2); opacity: 0; }
+[data-to='skills'] b { border-radius: 24px; border: 3px solid #b6ff57; box-shadow: 0 0 34px #b6ff5766; }
+
+/* Certificates: engraved cards flip over. */
+[data-to='certificates'] i { background: linear-gradient(135deg, #26081a, #4a1030 45%, #26081a 60%); border: 1px solid #6b2a43; box-shadow: 0 0 0 1px #1b0410, inset 0 0 0 7px #26081a, inset 0 0 0 8px #ffa3b866; transform: rotateY(90deg); opacity: 0; transition-delay: calc(var(--x) * 40ms + var(--y) * 15ms); }
+[data-to='certificates'].shut i { transform: none; opacity: 1; }
+[data-to='certificates'].out i { transform: rotateY(-90deg); opacity: 0; }
+[data-to='certificates'] b { border-radius: 50%; border: 6px double #ffa3b8; }
+
+/* Contact: cipher rings turn into place, then unlock. */
+[data-to='contact'] i { background: repeating-linear-gradient(90deg, #0f0c19 0 62px, #6f6788 62px 64px); border-block: 2px solid #07050d; box-shadow: inset 0 12px 24px #07050d, inset 0 -12px 24px #07050d; transform: translateX(-103%); transition-delay: calc(var(--y) * 22ms); }
+[data-to='contact'] i:nth-child(even) { transform: translateX(103%); }
+[data-to='contact'].shut i { transform: none; }
+[data-to='contact'].out i:nth-child(odd) { transform: translateX(103%); }
+[data-to='contact'].out i:nth-child(even) { transform: translateX(-103%); }
+[data-to='contact'] b { border-radius: 50%; border: 8px solid #c3b0ff; border-top-color: transparent; }
+
+.cover.out .peek { opacity: 0; transition-delay: 0s; }
+/* Reduced motion: a plain fade, no moving parts. */
+@media (prefers-reduced-motion: reduce) {
+    .cover { opacity: 0; transition: opacity .2s !important; }
+    .cover.shut { opacity: 1; }
+    .cover i, .cover b { display: none; }
+    .cover .pieces { background: #0a0a0c; }
+}

@@ -1,9 +1,10 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import { afterNavigate } from '$app/navigation';
+    import { beforeNavigate } from '$app/navigation';
     let { links }: { links: { href: string; label: string }[] } = $props();
     let open = $state(false);
-    afterNavigate(() => { open = false; });
+    // Close at once, so the menu does not sit on top of the page transition.
+    beforeNavigate(() => { open = false; });
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape') open = false; }} />

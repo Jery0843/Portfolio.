@@ -6,6 +6,7 @@
     import { onMount } from 'svelte';
     import Navigation from '$lib/components/Navigation.svelte';
     import World from '$lib/components/World.svelte';
+    import Transition from '$lib/components/Transition.svelte';
     import { serializeSchema } from '$lib/utils/schema';
     let { children } = $props();
     // Names the page's theme in app.css and its set in lib/world/sets.
@@ -37,6 +38,7 @@
 <a class="skip-link" href="#main-content">Skip to content</a>
 <World name={theme} />
 <Navigation {links} />
+<Transition />
 {#key page.url.pathname}
     <main id="main-content" tabindex="-1">{@render children()}</main>
 {/key}

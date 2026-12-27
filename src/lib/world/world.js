@@ -11,7 +11,7 @@ const SETS = {
 };
 const KEEP = 3; // recently visited sets stay ready, older ones free their memory
 
-export async function createWorld(canvas, { still, board, data, onTired }) {
+export async function createWorld(canvas, { still, board, data, onTired, covered = () => false, onShow = (_name) => {} }) {
   await Promise.race([Promise.all([document.fonts.load('60px Michroma'), document.fonts.load('700 30px "Manrope Variable"')]), new Promise((r) => setTimeout(r, 1500))]);
   let bloom, S; S = stage(canvas, { still, onTired, passes: (c) => { bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), .26, .55, 1.15); const size = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => { const k = S?.q.glow ?? 1; size(Math.round(w * k), Math.round(h * k)); }; c.addPass(bloom); } });
   const { camera, renderer } = S, made = new Map(), gone = new AbortController(); let set = null, current = '', want = '', pending = null, fade = 0, born = 0, dead = false;
@@ -30,7 +30,7 @@ export async function createWorld(canvas, { still, board, data, onTired }) {
   function swap() {
     set = pending; pending = null; current = want; made.delete(current); made.set(current, set); if (made.size > KEEP) { const [old, s] = made.entries().next().value; made.delete(old); free(s); }
     S.view.scene = set.scene; const l = set.look; renderer.toneMappingExposure = l.exposure ?? 1; camera.fov = l.fov ?? 34; camera.updateProjectionMatrix(); [bloom.strength, bloom.radius, bloom.threshold] = l.bloom ?? [.26, .55, 1.15]; S.film.uVig.value = l.vignette ?? .72;
-    S.hold = false; S.measure(); renderer.shadowMap.needsUpdate = true; S.settle(); born = S.clock; canvas.classList.add('ready');
+    S.hold = false; S.measure(); renderer.shadowMap.needsUpdate = true; S.settle(); born = S.clock; canvas.classList.add('ready'); onShow(current);
   }
 
   const A = new THREE.Vector3(), B = new THREE.Vector3(), A2 = new THREE.Vector3(), B2 = new THREE.Vector3();
@@ -40,7 +40,7 @@ export async function createWorld(canvas, { still, board, data, onTired }) {
     if (want !== current || fade < 1) S.poke(400);
     // leave, change set, arrive
     const leaving = want !== current; if (leaving && pending && (fade <= 0 || !set)) swap();
-    fade = clamp(fade + (want !== current ? -S.dt / .3 : S.dt / .7)); S.film.uFade.value = still ? +(want === current) : fade * fade * (3 - 2 * fade);
+    fade = covered() ? +(want === current) : clamp(fade + (want !== current ? -S.dt / .3 : S.dt / .7)); S.film.uFade.value = still ? +(want === current) : fade * fade * (3 - 2 * fade);
     S.film.uBase.value.setStyle(getComputedStyle(canvas).getPropertyValue('--bg').trim() || '#000', THREE.LinearSRGBColorSpace); if (!set) return;
     const e = S.mix, tall = S.aspect < 1, age = still ? 9 : S.clock - born;
     pose(S.from, A, B); pose(S.to, A2, B2); if (set.path) set.path(A, B, A2, B2, e, S); else { A.lerp(A2, e); B.lerp(B2, e); }
